@@ -1,0 +1,23 @@
+{
+	"name": "@ccfsend/frontend",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "bun --bun run vite build",
+		"check": "bun --bun run svelte-check"
+	},
+	"dependencies": {
+		"@ccfsend/shared-libs": "workspace:*",
+		"@simplewebauthn/browser": "14.0.0",
+		"sv-router": "0.19.0",
+		"svelte": "5.57.2"
+	},
+	"devDependencies": {
+		"@cloudflare/vite-plugin": "1.63.1",
+		"@sveltejs/vite-plugin-svelte": "7.3.1",
+		"@types/node": "26.6.5",
+		"svelte-check": "4.7.6",
+		"typescript": "6.0.3",
+		"vite": "8.3.4"
+	}
+}

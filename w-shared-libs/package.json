@@ -1,0 +1,13 @@
+{
+	"name": "@ccfsend/shared-libs",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./account.ts": "./src/account.ts",
+		"./async.ts": "./src/async.ts",
+		"./schema.ts": "./src/schema.ts"
+	},
+	"dependencies": {
+		"zod": "4.6.5"
+	}
+}

@@ -1,0 +1,4 @@
+[test]
+# Worker tests need the Cloudflare Vitest pool (`bun run test:worker`).
+# Browser tests run through Playwright (`bun run test:e2e`).
+pathIgnorePatterns = ["tests/worker/**", "tests/e2e/**"]

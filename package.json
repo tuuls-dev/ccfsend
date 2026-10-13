@@ -1,0 +1,63 @@
+{
+	"name": "ccfsend",
+	"version": "0.1.0",
+	"private": true,
+	"license": "MIT",
+	"workspaces": [
+		"w-shared-libs",
+		"w-frontend",
+		"w-backend"
+	],
+	"type": "module",
+	"scripts": {
+		"dev": "bun scripts/local.ts dev",
+		"build": "bun run --cwd w-frontend build",
+		"preview": "bun scripts/local.ts preview",
+		"ci:check": "bun --bun run tsc --noEmit && bun run --cwd w-frontend check && bun --bun run oxfmt --check && bun --bun run oxlint",
+		"fmt": "bun --bun run oxfmt",
+		"lint": "bun --bun run oxlint",
+		"test": "bun --bun run vitest run --config vitest.config.ts",
+		"test:worker": "bun scripts/local.ts worker-tests",
+		"test:e2e": "playwright test",
+		"verify": "bun run ci:check && bun run test && bun run test:worker && bun run build && bun run test:e2e",
+		"db:migrate:local": "bun scripts/local.ts migrate",
+		"db:migrate:remote": "bun scripts/migrate.ts --remote",
+		"types:worker": "bun --bun run wrangler types w-backend/src/worker-configuration.d.ts --config wrangler.jsonc --strict-vars=false",
+		"deploy": "bun run build && bun run deploy:built",
+		"deploy:built": "bun --bun run wrangler deploy --config dist/worker/wrangler.json",
+		"dev:offline": "bun scripts/local.ts offline"
+	},
+	"devDependencies": {
+		"@ccfsend/shared-libs": "workspace:*",
+		"@cloudflare/vitest-plugin": "1.4.0",
+		"@libsql/client": "0.18.0",
+		"@playwright/test": "1.64.0",
+		"@simplewebauthn/server": "14.0.3",
+		"@stylistic/eslint-plugin": "^5.10.0",
+		"@types/node": "26.6.5",
+		"oxfmt": "0.72.0",
+		"oxlint": "1.87.0",
+		"oxlint-plugin-eslint": "^1.88.0",
+		"resend": "6.32.1",
+		"typescript": "6.0.3",
+		"vitest": "5.0.3",
+		"wrangler": "4.149.0"
+	},
+	"engines": {
+		"node": ">=22.12"
+	},
+	"packageManager": "bun@1.4.3",
+	"cloudflare": {
+		"bindings": {
+			"TURSO_DATABASE_URL": {
+				"description": "The `libsql://` URL of your own Turso database. For a new instance, use a fresh database and wait to run migrations until the Worker is protected with Cloudflare Access."
+			},
+			"TURSO_AUTH_TOKEN": {
+				"description": "A database-scoped read/write token for your Turso database."
+			},
+			"DASHBOARD_ORIGIN": {
+				"description": "The exact HTTPS origin for the dashboard and API, such as `https://ccfsend.<subdomain>.workers.dev`. Use the final hostname, with no path or trailing slash."
+			}
+		}
+	}
+}

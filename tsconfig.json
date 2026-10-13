@@ -1,0 +1,29 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"strict": true,
+		"skipLibCheck": true,
+		"noEmit": true,
+		"esModuleInterop": true,
+		"resolveJsonModule": true,
+		"lib": ["ES2022", "DOM", "DOM.Iterable"],
+		"types": ["node", "@cloudflare/vitest-plugin/types"],
+		"allowImportingTsExtensions": true,
+		"verbatimModuleSyntax": true,
+		"erasableSyntaxOnly": true
+	},
+	"include": [
+		"w-frontend/**/*.ts",
+		"w-frontend/src/**/*.svelte",
+		"w-backend/src/**/*.ts",
+		"w-shared-libs/src/**/*.ts",
+		"*.config.ts",
+		"tests/**/*.ts",
+		"tests/**/*.d.ts",
+		"scripts/**/*.ts",
+		".lint-plugins/**/*.ts"
+	],
+	"exclude": ["node_modules", "dist"]
+}
