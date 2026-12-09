@@ -2,22 +2,20 @@ import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createClient } from "@libsql/client/web";
 import { startDatabase } from "./local-db.ts";
 import { applyPendingMigrations } from "./migrate.ts";
 
 const mode = process.argv[2];
 const temporary = mode === "worker-tests" || mode === "e2e";
-const directory = temporary ? await mkdtemp(join(tmpdir(), "ccfsend-turso-")) : ".wrangler/turso";
+const directory = temporary
+	? await mkdtemp(join(tmpdir(), "ccfsend-turso-"))
+	: ".wrangler/turso-migratrom";
 const database = await startDatabase(directory);
-const client = createClient({ url: database.url });
 
 try {
-	await applyPendingMigrations(client);
-	client.close();
+	await applyPendingMigrations({ url: database.url });
 	if (mode !== "migrate") process.exitCode = await runLocalCommand(database.url);
 } finally {
-	client.close();
 	await database.stop();
 	if (temporary) await rm(directory, { recursive: true, force: true });
 }

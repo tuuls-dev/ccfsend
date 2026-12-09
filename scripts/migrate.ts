@@ -1,47 +1,25 @@
-import type { Client } from "@libsql/client";
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { createClient } from "@libsql/client/web";
+import { pathToFileURL } from "node:url";
+import LibsqlDatabase from "libsql";
+import { applyMigrations } from "migratrom";
+import { libsqlAdapter } from "migratrom/adapters/sqlite";
+import { dialect, migrations } from "../w-backend/migrations/index.ts";
 
-const migrationsDirectory = fileURLToPath(new URL("../w-backend/migrations", import.meta.url));
-
-export async function applyPendingMigrations(client: Client, directory = migrationsDirectory) {
-	await client.execute(
-		"CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)",
-	);
-	const names = (await readdir(directory)).filter((name) => /^\d+.*\.sql$/.test(name)).sort();
-
-	for (const name of names) {
-		// oxlint-disable-next-line no-await-in-loop -- Apply numbered migrations in order.
-		await applyMigration(client, directory, name);
-	}
-}
-
-async function applyMigration(client: Client, directory: string, name: string) {
-	const sql = await readFile(`${directory}/${name}`, "utf8");
-	const tx = await client.transaction("write");
+export async function applyPendingMigrations(
+	{ url, authToken }: { url: string; authToken?: string },
+	pendingMigrations = migrations,
+) {
+	// The libsql constructor accepts authToken, but its published Options type omits it.
+	const options: ConstructorParameters<typeof LibsqlDatabase>[1] & { authToken?: string } = {
+		authToken,
+	};
+	const database = new LibsqlDatabase(url, options);
 
 	try {
-		const applied = await tx.execute({
-			sql: "SELECT name FROM schema_migrations WHERE name=?",
-			args: [name],
-		});
-
-		if (applied.rows.length === 0) {
-			await tx.executeMultiple(sql);
-			await tx.execute({
-				sql: "INSERT INTO schema_migrations VALUES(?,?)",
-				args: [name, Date.now()],
-			});
-		}
-
-		await tx.commit();
-	} catch (error) {
-		await tx.rollback();
-		throw error;
+		return await applyMigrations(pendingMigrations, { db: libsqlAdapter(database), dialect });
 	} finally {
-		tx.close();
+		database.close();
 	}
 }
 
@@ -55,14 +33,12 @@ async function runRemoteMigrations() {
 		throw new Error("Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in .env.turso");
 	}
 
-	const client = createClient({ url, authToken });
-
-	try {
-		await applyPendingMigrations(client);
-		console.log("Turso migrations applied");
-	} finally {
-		client.close();
+	if (!["libsql:", "https:", "http:"].includes(new URL(url).protocol)) {
+		throw new Error("TURSO_DATABASE_URL must point to a remote libSQL server");
 	}
+
+	await applyPendingMigrations({ url, authToken });
+	console.log("Turso migrations applied");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

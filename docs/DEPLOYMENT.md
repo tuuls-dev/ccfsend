@@ -76,13 +76,13 @@ version. Use separate resources for staging and production.
 
 ## 3. Protect the Worker, migrate, and register the owner
 
-Before applying the initial migration, [protect the Worker with Cloudflare Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)
+Before applying the initial migrations, [protect the Worker with Cloudflare Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)
 and allow only the intended owner. Confirm that a signed-out browser cannot reach
 the Worker on its final hostname. The first successful passkey registration claims
 ownership, so don't open the initialized instance to the public until setup is complete.
 
 From your local checkout, put `.env.turso` at the repository root and confirm
-it points to the same database as the deployed Worker. Then run:
+it points to the same fresh database as the deployed Worker. Then run:
 
 ```sh
 bun install --frozen-lockfile
@@ -110,10 +110,6 @@ Metadata, chunks, and the authorization revision guard commit in one atomic Turs
 before provider sending. Foreign-key cascading removes chunks with their email.
 Attachment bytes are not retained.
 
-The initial schema targets fresh databases only. Existing databases using an
-earlier schema are not supported; there is no data migration or compatibility
-layer. Do not apply this schema to an existing deployment expecting an upgrade.
-
 ## Worker layout
 
 Wrangler enters through `w-backend/src/index.ts`, which constructs a request-scoped
@@ -130,8 +126,9 @@ Install the Turso CLI with its bundled `sqld` executable on `PATH`; verify with
 database and enables the configured remote email binding; it can send real mail.
 `bun run dev:offline` uses the same persistent local database with simulated
 email sending on localhost:5174. Neither command uses production Turso credentials.
-Local database state lives in `.wrangler/turso`. The wrapper starts the server on
-a loopback-only port, waits for readiness, applies migrations, and stops it on exit.
+Local database state lives in `.wrangler/turso-migratrom`. The wrapper starts the
+server on a loopback-only port, waits for readiness, applies migrations, and stops
+it on exit.
 If you use an optional Worker `.dev.vars` file, keep it beside `wrangler.jsonc` at
 the repository root. The checked-in `.dev.vars.example` lists secret names for
 the Deploy to Cloudflare wizard; never put credentials in it.
@@ -146,21 +143,16 @@ Cloudflare bindings. No Turso login is required to run `bun run verify`.
 ## Subsequent releases
 
 Run `bun run verify`, then apply new migrations and deploy built output. Commit
-new numbered SQL migrations with dependent code; never rewrite migrations already applied to
-a shared database. The migration runner records filenames in `schema_migrations`,
-skips applied files, and commits each file and its record atomically.
+new numbered [Migratrom](https://migratrom.org/guides/sqlite-js/) definitions with
+dependent code. Migratrom checks the history of applied migrations and commits
+each migration and its history entry atomically. Add a new migration instead of
+editing one that has already run.
 The initial Turso revision guard serializes authorization-dependent
 writes; under contention clients may receive 409 and should refresh/retry known
 pre-send failures. Do not automatically retry uncertain email outcomes.
 
-When upgrading an existing instance, carry forward its Cloudflare account,
-Worker name, routes, Turso connection, and token. Set `DASHBOARD_ORIGIN` to its
-existing HTTPS origin before redeploying. Do not point it at a fresh database.
-Owners who predate default organization creation can add their first organization
-from **Instance**, using their own handle to grant membership without an invitation.
-
 Passkeys are bound to the dashboard hostname derived from the browser location.
-Changing hostnames requires new passkeys; keep the hostname stable when upgrading. Back up configuration and Turso according to your
+Changing hostnames requires new passkeys. Back up configuration and Turso according to your
 operational requirements. Restoring old authorization/idempotency data requires
 review before reopening access.
 

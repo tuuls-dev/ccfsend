@@ -4,7 +4,7 @@ import type {
 	PublicKeyCredentialCreationOptionsJSON,
 	PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/server";
-import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
+import { beforeEach, afterEach, describe, it, expect, onTestFinished, vi } from "vitest";
 import { env as bindings } from "cloudflare:workers";
 import { createScheduledController } from "cloudflare:test";
 import { createClient } from "@libsql/client/web";
@@ -79,7 +79,21 @@ beforeEach(async () => {
 	const client = createClient({ url: bindings.TURSO_DATABASE_URL });
 
 	try {
-		await client.executeMultiple(bindings.TEST_RESET_SQL);
+		const { rows } = await client.execute(`
+			SELECT printf('DELETE FROM "%w"', name) AS statement
+			FROM sqlite_schema
+			WHERE type='table' AND name NOT GLOB 'sqlite_*'
+				AND name NOT IN ('__migratron_history__', 'revision')
+		`);
+		await client.batch(
+			[
+				"PRAGMA defer_foreign_keys=ON",
+				...rows.map((row) => String(row.statement)),
+				"DELETE FROM sqlite_sequence",
+				"UPDATE revision SET value=0 WHERE id=1",
+			],
+			"write",
+		);
 	} finally {
 		client.close();
 	}
@@ -215,6 +229,9 @@ describe("backend failure logging", () => {
 			await env.DB.prepare(
 				"CREATE TRIGGER reject_history BEFORE UPDATE ON emails BEGIN SELECT RAISE(ABORT,'private persistence details'); END",
 			).run();
+			onTestFinished(async () => {
+				await env.DB.prepare("DROP TRIGGER reject_history").run();
+			});
 
 			if (!accepted) {
 				provider.mockRejectedValue(
@@ -789,6 +806,9 @@ describe("retention and administrative boundaries", () => {
 		await env.DB.prepare(
 			"CREATE TRIGGER reject_chunk BEFORE INSERT ON email_body_chunks WHEN NEW.position=1 BEGIN SELECT RAISE(ABORT,'Synthetic chunk failure'); END",
 		).run();
+		onTestFinished(async () => {
+			await env.DB.prepare("DROP TRIGGER reject_chunk").run();
+		});
 		const html = "x".repeat(800_000);
 		const result = await full.batch.send([message, Object.assign({}, message, { html })]);
 		expect(result.error?.statusCode).toBe(500);
@@ -842,12 +862,17 @@ describe("retention and administrative boundaries", () => {
 		await env.DB.prepare(
 			"CREATE TRIGGER reject_cleanup BEFORE DELETE ON email_body_chunks BEGIN SELECT RAISE(ABORT,'Synthetic cleanup failure'); END",
 		).run();
-		await expect(runRetentionMaintenance(testEnv)).rejects.toThrow();
-		expect(await env.DB.prepare("SELECT COUNT(*) AS count FROM emails").first("count")).toBe(2);
-		expect(
-			await env.DB.prepare("SELECT COUNT(*) AS count FROM email_body_chunks").first("count"),
-		).toBe(2);
-		await env.DB.prepare("DROP TRIGGER reject_cleanup").run();
+
+		try {
+			await expect(runRetentionMaintenance(testEnv)).rejects.toThrow();
+			expect(await env.DB.prepare("SELECT COUNT(*) AS count FROM emails").first("count")).toBe(2);
+			expect(
+				await env.DB.prepare("SELECT COUNT(*) AS count FROM email_body_chunks").first("count"),
+			).toBe(2);
+		} finally {
+			await env.DB.prepare("DROP TRIGGER reject_cleanup").run();
+		}
+
 		await runRetentionMaintenance(testEnv);
 		expect(await env.DB.prepare("SELECT COUNT(*) AS count FROM emails").first("count")).toBe(1);
 		expect(

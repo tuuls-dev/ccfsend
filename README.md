@@ -97,7 +97,7 @@ bun run dev:offline
 ```
 
 Open <http://localhost:5174>. Offline mode starts and migrates a local libSQL
-database in `.wrangler/turso` and simulates sends. No Cloudflare account is
+database in `.wrangler/turso-migratrom` and simulates sends. No Cloudflare account is
 needed, and no email is delivered.
 
 1. Choose a handle and register a passkey. The first registration creates the
@@ -137,7 +137,7 @@ and system dependencies with `bun x playwright install --with-deps chrome`.
 | `tests/`         | Unit, Worker integration, and browser suites    |
 
 See [AGENTS.md](AGENTS.md) for repository conventions and commands. Add new
-numbered migrations rather than editing migrations that have already run.
+numbered Migratrom migrations rather than editing migrations that have already run.
 
 ## Documentation and support
 
